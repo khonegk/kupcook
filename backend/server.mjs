@@ -25,6 +25,12 @@ db.exec(`
     created_at TEXT NOT NULL, updated_at TEXT NOT NULL
   );
 `);
+if (!db.prepare('PRAGMA table_info(recipes)').all().some(c => c.name === 'frame_style'))
+  db.exec("ALTER TABLE recipes ADD COLUMN frame_style TEXT NOT NULL DEFAULT 'scallop'");
+for (const [name, definition] of [['image_ratio','REAL NOT NULL DEFAULT 1'],['image_zoom','REAL NOT NULL DEFAULT 1'],['image_x','REAL NOT NULL DEFAULT 50'],['image_y','REAL NOT NULL DEFAULT 50']]) {
+  if (!db.prepare('PRAGMA table_info(recipes)').all().some(c => c.name === name))
+    db.exec('ALTER TABLE recipes ADD COLUMN ' + name + ' ' + definition);
+}
 const publicUser = u => u && Object.fromEntries(Object.entries(u).filter(([k]) => k !== 'password' && k !== 'email'));
 const sessionUser = req => {
   const token = (req.headers.cookie || '').split('; ').find(x => x.startsWith('kupcook_session='))?.split('=')[1];
@@ -55,10 +61,15 @@ async function body(req) {
   }
   return raw ? JSON.parse(raw) : {};
 }
-const recipeFields = ['category','title_ru','ingredients_ru','instructions_ru','title_en','ingredients_en','instructions_en','image_url','is_public'];
+const recipeFields = ['category','title_ru','ingredients_ru','instructions_ru','title_en','ingredients_en','instructions_en','image_url','is_public','frame_style','image_ratio','image_zoom','image_x','image_y'];
 const profileFields = ['display_name','bio','avatar_url','cover_url','social_instagram','social_youtube','social_tiktok','social_telegram'];
 function cleanRecipe(b) {
   const r = Object.fromEntries(recipeFields.map(k => [k, k === 'is_public' ? Number(!!b[k]) : String(b[k] || '').trim()]));
+  if (!['scallop','double','stripe','corner','plain'].includes(r.frame_style)) r.frame_style = 'scallop';
+  for (const [key, min, max, fallback] of [['image_ratio',1,1.8,1],['image_zoom',1,3,1],['image_x',0,100,50],['image_y',0,100,50]]) {
+    const n = b[key] == null ? fallback : Number(b[key]);
+    r[key] = Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback;
+  }
   r.category ||= 'Разное';
   for (const lang of ['ru','en']) {
     const count = ['title','ingredients','instructions'].filter(k => r[k + '_' + lang]).length;

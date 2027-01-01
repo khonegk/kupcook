@@ -10,6 +10,11 @@ export interface User {
   social_telegram: string;
 }
 export interface Recipe {
+  image_ratio?: number;
+  image_zoom?: number;
+  image_x?: number;
+  image_y?: number;
+  frame_style?: FrameStyle;
   id: string;
   user_id: string;
   category: string;
@@ -25,3 +30,4 @@ export interface Recipe {
   updated_at: string;
 }
 export type Lang = 'ru' | 'en';
+export type FrameStyle = 'scallop' | 'double' | 'stripe' | 'corner' | 'plain';
